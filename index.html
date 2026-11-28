@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eventra — Online Event Management System</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="#explore" class="brand" id="brandHome">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="4" width="18" height="17" rx="4" stroke="currentColor" stroke-width="2" />
+            <path d="M8 2V6M16 2V6M3 10H21" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            <circle cx="12" cy="15" r="2.2" fill="currentColor" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>Eventra</strong>
+          <small>Online Event Management</small>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <button class="nav-btn active" data-view="explore" id="navExplore">Explore Events</button>
+        <button class="nav-btn" data-view="tickets" id="navTickets">
+          My Tickets <span class="badge-count" id="ticketsCountBadge">0</span>
+        </button>
+        <button class="nav-btn hidden" data-view="admin" id="navAdmin">Admin Console</button>
+      </nav>
+
+      <div class="nav-right">
+        <button class="theme-toggle" id="themeToggleBtn" type="button" aria-label="Toggle dark mode" title="Toggle light/dark mode">
+          <span class="theme-icon" id="themeToggleIcon" aria-hidden="true">🌙</span>
+          <span class="theme-label" id="themeToggleLabel">Dark</span>
+        </button>
+        <div class="nav-auth" id="navAuthArea">
+          <!-- Populated dynamically by script.js -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- ==================== EXPLORE VIEW (FR2) ==================== -->
+    <section id="view-explore" class="view active" aria-labelledby="exploreHeading">
+      <div class="hero">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <span class="hero-eyebrow">Seamless Event Discovery &amp; Ticketing</span>
+            <h1 id="exploreHeading">Discover, Register &amp; Experience Curated Events</h1>
+            <p class="hero-subtitle">
+              Browse upcoming conferences, workshops, and live experiences. Register in seconds,
+              checkout securely via Google Pay, and receive an instant verified digital ticket.
+            </p>
+            <div class="hero-stats">
+              <div class="stat-pill">
+                <strong id="statTotalEvents">0</strong>
+                <span>Upcoming Events</span>
+              </div>
+              <div class="stat-pill">
+                <strong id="statTotalSeats">0</strong>
+                <span>Available Seats</span>
+              </div>
+              <div class="stat-pill">
+                <strong>Google Pay</strong>
+                <span>Verified UPI Checkout</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-quick-card">
+            <div class="quick-card-header">
+              <span class="status-dot"></span>
+              <span>Quick Access &amp; Roles</span>
+            </div>
+            <p class="quick-card-desc" id="heroAuthPrompt">
+              Sign in as a <strong>User</strong> to register &amp; manage tickets, or as an <strong>Admin</strong> to publish &amp; manage events.
+            </p>
+            <div class="quick-actions" id="heroQuickActions">
+              <button class="btn btn-primary btn-sm" id="heroLoginBtn">Sign In / Register</button>
+              <button class="btn btn-outline btn-sm" id="quickDemoUserBtn">Demo User</button>
+              <button class="btn btn-outline btn-sm" id="quickDemoAdminBtn">Demo Admin</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="container section-block">
+        <!-- Search & Filters Bar -->
+        <div class="filter-bar">
+          <div class="search-box">
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+              <path d="M20 20L16.65 16.65" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <input
+              type="search"
+              id="eventSearchInput"
+              placeholder="Search events by title, venue, city, or keyword..."
+              aria-label="Search events"
+            />
+          </div>
+
+          <div class="filter-controls">
+            <select id="eventSortSelect" aria-label="Sort events">
+              <option value="date-asc">Soonest First</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="seats-desc">Most Seats Available</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Category Chips -->
+        <div class="category-chips" id="categoryChips" role="tablist" aria-label="Event Categories">
+          <button class="chip active" data-category="All">All Events</button>
+          <button class="chip" data-category="Technology">Technology</button>
+          <button class="chip" data-category="Design">Design</button>
+          <button class="chip" data-category="Business">Business</button>
+          <button class="chip" data-category="Music & Arts">Music &amp; Arts</button>
+          <button class="chip" data-category="Workshops">Workshops</button>
+        </div>
+
+        <div class="results-meta">
+          <span id="resultsCountText">Showing 0 events</span>
+          <button class="link-btn hidden" id="clearFiltersBtn">Reset Filters</button>
+        </div>
+
+        <!-- Events Grid -->
+        <div class="events-grid" id="eventsGrid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== MY TICKETS VIEW (FR3, FR4, FR5) ==================== -->
+    <section id="view-tickets" class="view" aria-labelledby="ticketsHeading">
+      <div class="container section-block">
+        <div class="section-header">
+          <div>
+            <h2 id="ticketsHeading">My Registrations &amp; Digital Tickets</h2>
+            <p class="section-sub">View confirmed Google Pay tickets, download passes, or request cancellations &amp; refunds.</p>
+          </div>
+          <div class="ticket-filter-tabs">
+            <button class="tab-pill active" data-ticket-filter="all">All</button>
+            <button class="tab-pill" data-ticket-filter="Confirmed">Confirmed</button>
+            <button class="tab-pill" data-ticket-filter="Refunded">Cancelled &amp; Refunded</button>
+          </div>
+        </div>
+
+        <div id="ticketsContainer"></div>
+      </div>
+    </section>
+
+    <!-- ==================== ADMIN DASHBOARD VIEW (FR6, FR7, NFR7) ==================== -->
+    <section id="view-admin" class="view" aria-labelledby="adminHeading">
+      <div class="container section-block">
+        <div id="adminGateNotice" class="empty-card hidden">
+          <div class="empty-icon">🛡️</div>
+          <h3>Admin Authentication Required</h3>
+          <p>Only authorized administrators can access event publishing, registration oversight, and system backups.</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" id="adminGateLoginBtn">Sign In as Admin</button>
+            <button class="btn btn-outline" id="adminGateDemoBtn">Use Demo Admin Account</button>
+          </div>
+        </div>
+
+        <div id="adminDashboardContent" class="hidden">
+          <div class="section-header">
+            <div>
+              <h2 id="adminHeading">Admin Management Console</h2>
+              <p class="section-sub">Publish upcoming events, monitor Google Pay registrations, and manage system backups.</p>
+            </div>
+            <div class="admin-header-actions">
+              <button class="btn btn-primary" id="toggleAddEventBtn">+ Upload Upcoming Event</button>
+            </div>
+          </div>
+
+          <!-- Admin KPI Grid -->
+          <div class="kpi-grid" id="adminKpiGrid"></div>
+
+          <!-- Upload Upcoming Event Panel (FR7) -->
+          <div class="panel hidden" id="addEventPanel">
+            <div class="panel-header">
+              <h3 id="eventFormTitle">Upload Upcoming Event</h3>
+              <button class="icon-close" id="closeAddEventBtn" aria-label="Close form">&times;</button>
+            </div>
+            <form id="adminEventForm" class="form-grid">
+              <input type="hidden" id="editEventId" />
+              <div class="form-field">
+                <label for="evTitle">Event Title *</label>
+                <input type="text" id="evTitle" required placeholder="e.g., Global AI & Cloud Summit 2026" />
+              </div>
+              <div class="form-field">
+                <label for="evCategory">Category *</label>
+                <select id="evCategory" required>
+                  <option value="Technology">Technology</option>
+                  <option value="Design">Design</option>
+                  <option value="Business">Business</option>
+                  <option value="Music & Arts">Music &amp; Arts</option>
+                  <option value="Workshops">Workshops</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="evDate">Event Date *</label>
+                <input type="date" id="evDate" required />
+              </div>
+              <div class="form-field">
+                <label for="evTime">Start Time *</label>
+                <input type="time" id="evTime" required value="10:00" />
+              </div>
+              <div class="form-field">
+                <label for="evVenue">Venue / Location *</label>
+                <input type="text" id="evVenue" required placeholder="e.g., Palace Grounds, Bengaluru" />
+              </div>
+              <div class="form-field">
+                <label for="evOrganizer">Organizer *</label>
+                <input type="text" id="evOrganizer" required placeholder="e.g., Eventra Tech Guild" />
+              </div>
+              <div class="form-field">
+                <label for="evPrice">Ticket Price (INR ₹) *</label>
+                <input type="number" id="evPrice" min="0" step="1" required value="199" />
+              </div>
+              <div class="form-field">
+                <label for="evCapacity">Total Seat Capacity *</label>
+                <input type="number" id="evCapacity" min="1" max="10000" required value="120" />
+              </div>
+              <div class="form-field form-field-full">
+                <label for="evImageUrl">Event Cover Image URL (Optional)</label>
+                <input type="url" id="evImageUrl" placeholder="https://example.com/event-cover.jpg (leave blank for built-in artwork)" />
+              </div>
+              <div class="form-field form-field-full">
+                <label for="evDescription">Event Description *</label>
+                <textarea id="evDescription" rows="3" required placeholder="Describe the agenda, speakers, and key takeaways..."></textarea>
+              </div>
+              <div class="form-field form-field-full form-actions">
+                <button type="button" class="btn btn-outline" id="cancelEventFormBtn">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="saveEventSubmitBtn">Publish Event</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Admin Sub-tabs -->
+          <div class="admin-tabs">
+            <button class="tab-pill active" data-admin-tab="events">Manage Events</button>
+            <button class="tab-pill" data-admin-tab="registrations">Registrations &amp; Refunds</button>
+            <button class="tab-pill" data-admin-tab="backup">Backup &amp; Recovery</button>
+          </div>
+
+          <!-- Manage Events Table -->
+          <div id="adminTab-events" class="admin-tab-panel active">
+            <div class="table-card">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Event</th>
+                    <th>Category</th>
+                    <th>Date &amp; Venue</th>
+                    <th>Price</th>
+                    <th>Seats</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="adminEventsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Registrations & Refunds Table -->
+          <div id="adminTab-registrations" class="admin-tab-panel">
+            <div class="table-card">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Ticket ID</th>
+                    <th>Attendee</th>
+                    <th>Event</th>
+                    <th>Qty / Total</th>
+                    <th>Google Pay Ref</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="adminRegistrationsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Backup & Recovery (NFR7) -->
+          <div id="adminTab-backup" class="admin-tab-panel">
+            <div class="backup-grid">
+              <div class="panel">
+                <h3>Export System Backup</h3>
+                <p class="section-sub">Download a complete JSON snapshot of all users, events, Google Pay transactions, tickets, and refund records.</p>
+                <button class="btn btn-primary" id="exportBackupBtn">Download JSON Backup</button>
+              </div>
+              <div class="panel">
+                <h3>Restore from Backup</h3>
+                <p class="section-sub">Recover system state safely from a previously exported Eventra JSON backup file.</p>
+                <label class="file-upload-btn btn btn-outline">
+                  Choose Backup File (.json)
+                  <input type="file" id="importBackupInput" accept="application/json,.json" hidden />
+                </label>
+              </div>
+              <div class="panel">
+                <h3>Reset Demo Environment</h3>
+                <p class="section-sub">Restore the default seeded events, demo accounts, and sample ticket records.</p>
+                <button class="btn btn-danger-outline" id="resetDemoDataBtn">Reset to Default Data</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Eventra</strong> — Online Event Management System
+      </div>
+      <div class="footer-meta">
+        <span>Actors: User • Admin • Google Pay</span>
+        <span>•</span>
+        <span>Persistent Local Data Store</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Auth Modal (FR1) -->
+  <div class="modal-backdrop hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="authModalTitle">Account Access</h3>
+        <button class="icon-close" data-close-modal="authModal" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-auth-mode="login">Sign In</button>
+        <button class="auth-tab" data-auth-mode="register">Create Account</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="modal-body">
+        <div class="form-field">
+          <label for="loginEmail">Email Address</label>
+          <input type="email" id="loginEmail" required placeholder="you@example.com" />
+        </div>
+        <div class="form-field">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" required placeholder="Enter password" />
+        </div>
+        <div class="form-error hidden" id="loginError"></div>
+        <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+
+        <div class="demo-credentials">
+          <p>Demo Credentials (Click to Sign In):</p>
+          <div class="demo-creds-list">
+            <div><strong>User:</strong> <code>alex@eventra.com</code> / <code>user123</code></div>
+            <div><strong>Admin:</strong> <code>admin@eventra.com</code> / <code>admin123</code></div>
+          </div>
+          <div class="demo-btn-row">
+            <button type="button" class="btn btn-outline btn-xs" id="fillDemoUser">Demo User</button>
+            <button type="button" class="btn btn-outline btn-xs" id="fillDemoAdmin">Demo Admin</button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" class="modal-body hidden">
+        <div class="form-field">
+          <label for="regName">Full Name</label>
+          <input type="text" id="regName" required placeholder="Jane Doe" />
+        </div>
+        <div class="form-field">
+          <label for="regEmail">Email Address</label>
+          <input type="email" id="regEmail" required placeholder="jane@example.com" />
+        </div>
+        <div class="form-field">
+          <label for="regPassword">Password (min 6 chars)</label>
+          <input type="password" id="regPassword" minlength="6" required placeholder="Create a strong password" />
+        </div>
+        <div class="form-error hidden" id="registerError"></div>
+        <button type="submit" class="btn btn-primary btn-full">Register &amp; Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Event Details & Registration Modal (FR2, FR3) -->
+  <div class="modal-backdrop hidden" id="eventDetailModal" role="dialog" aria-modal="true" aria-labelledby="detailEventTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <span class="pill-badge" id="detailCategoryBadge">Category</span>
+        <button class="icon-close" data-close-modal="eventDetailModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body detail-layout">
+        <div id="detailBanner" class="detail-banner">
+          <img id="detailBannerImg" class="detail-banner-img" src="" alt="" />
+          <span id="detailBannerText" class="detail-banner-text"></span>
+        </div>
+        <div class="detail-content">
+          <h2 id="detailEventTitle">Event Title</h2>
+          <p class="detail-organizer" id="detailOrganizer"></p>
+          <p class="detail-description" id="detailDescription"></p>
+
+          <div class="detail-meta-grid">
+            <div class="meta-item">
+              <span class="meta-label">Date &amp; Time</span>
+              <strong id="detailDateTime"></strong>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Venue</span>
+              <strong id="detailVenue"></strong>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Ticket Price</span>
+              <strong id="detailPrice"></strong>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Availability</span>
+              <strong id="detailSeats"></strong>
+            </div>
+          </div>
+
+          <div class="registration-box" id="registrationBox">
+            <div class="reg-row">
+              <div class="form-field">
+                <label for="ticketQtySelect">Number of Tickets</label>
+                <select id="ticketQtySelect">
+                  <option value="1">1 Ticket</option>
+                  <option value="2">2 Tickets</option>
+                  <option value="3">3 Tickets</option>
+                  <option value="4">4 Tickets</option>
+                  <option value="5">5 Tickets</option>
+                </select>
+              </div>
+              <div class="reg-total">
+                <span>Total Amount</span>
+                <strong id="regTotalAmount">₹0</strong>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-full" id="proceedToPaymentBtn">
+              Register &amp; Pay with Google Pay
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Google Pay Payment Modal (FR4 - External Actor: Google Pay) -->
+  <div class="modal-backdrop hidden" id="gpayModal" role="dialog" aria-modal="true" aria-labelledby="gpayModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="gpay-header">
+        <div class="gpay-logo" id="gpayModalTitle">
+          <div class="gpay-wordmark">
+            <span class="g-blue">G</span><span class="g-red">o</span><span class="g-yellow">o</span><span class="g-blue">g</span><span class="g-green">l</span><span class="g-red">e</span>
+            <span class="gpay-pay">Pay</span>
+          </div>
+          <small>Secure UPI Checkout Gateway</small>
+        </div>
+        <button class="icon-close light" data-close-modal="gpayModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="gpayCheckoutForm" class="modal-body">
+        <div class="gpay-summary">
+          <div>
+            <span class="meta-label">Event Registration</span>
+            <strong id="gpEventName">Event Name</strong>
+            <small id="gpQtyText">1 Ticket</small>
+          </div>
+          <div class="gpay-amount" id="gpTotalAmount">₹499</div>
+        </div>
+
+        <div class="form-field">
+          <label for="gpUpiId">Google Pay UPI ID / Linked Email</label>
+          <input type="text" id="gpUpiId" required placeholder="yourname@okaxis" />
+        </div>
+        <div class="form-field">
+          <label for="gpMethod">Payment Source</label>
+          <select id="gpMethod">
+            <option value="Google Pay UPI (Verified)">Google Pay UPI (Verified)</option>
+            <option value="HDFC Bank UPI •••• 4242">HDFC Bank UPI •••• 4242</option>
+            <option value="SBI Bank UPI •••• 8819">SBI Bank UPI •••• 8819</option>
+            <option value="RuPay / Visa Card via GPay">RuPay / Visa Card via GPay</option>
+          </select>
+        </div>
+
+        <div id="gpProcessingBox" class="gp-processing hidden">
+          <span class="spinner"></span>
+          <span>Verifying transaction with Google Pay &amp; generating digital ticket...</span>
+        </div>
+
+        <button type="submit" class="btn btn-gpay btn-full" id="gpConfirmPayBtn">
+          Pay Now with Google Pay
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Digital Ticket Generator Modal (FR4) -->
+  <div class="modal-backdrop hidden" id="ticketModal" role="dialog" aria-modal="true" aria-labelledby="ticketModalTitle">
+    <div class="modal-card modal-md">
+      <div class="modal-header no-print">
+        <h3 id="ticketModalTitle">Digital Event Ticket</h3>
+        <button class="icon-close" data-close-modal="ticketModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="digital-ticket" id="digitalTicketCard">
+          <div class="ticket-top">
+            <div>
+              <span class="ticket-brand">EVENTRA PASS</span>
+              <h2 id="tktEventTitle">Event Title</h2>
+              <p id="tktVenueDate"></p>
+            </div>
+            <span class="ticket-status-pill" id="tktStatusPill">CONFIRMED</span>
+          </div>
+          <div class="ticket-divider">
+            <span class="notch left"></span>
+            <span class="dashed-line"></span>
+            <span class="notch right"></span>
+          </div>
+          <div class="ticket-bottom">
+            <div class="ticket-details-grid">
+              <div>
+                <span class="meta-label">Attendee</span>
+                <strong id="tktAttendee">Name</strong>
+              </div>
+              <div>
+                <span class="meta-label">Quantity</span>
+                <strong id="tktQty">1 Admit</strong>
+              </div>
+              <div>
+                <span class="meta-label">Ticket ID</span>
+                <strong id="tktId">TKT-0000</strong>
+              </div>
+              <div>
+                <span class="meta-label">Google Pay Txn ID</span>
+                <strong id="tktTxnId">GPAY-0000</strong>
+              </div>
+              <div>
+                <span class="meta-label">Amount Paid</span>
+                <strong id="tktPaid">₹0</strong>
+              </div>
+              <div>
+                <span class="meta-label">Issued On</span>
+                <strong id="tktIssuedAt">—</strong>
+              </div>
+            </div>
+            <div class="ticket-qr-wrap">
+              <canvas id="ticketQrCanvas" width="112" height="112" aria-label="Ticket QR Verification Code"></canvas>
+              <small>Scan at Entry</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="ticket-modal-actions no-print">
+          <button class="btn btn-outline" data-close-modal="ticketModal">Close</button>
+          <button class="btn btn-primary" id="printTicketBtn">Print / Save PDF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Cancellation & Refund Modal (FR5) -->
+  <div class="modal-backdrop hidden" id="cancelModal" role="dialog" aria-modal="true" aria-labelledby="cancelModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="cancelModalTitle">Cancel Registration &amp; Refund</h3>
+        <button class="icon-close" data-close-modal="cancelModal" aria-label="Close">&times;</button>
+      </div>
+      <form id="cancelBookingForm" class="modal-body">
+        <input type="hidden" id="cancelTicketId" />
+        <p class="cancel-summary-text">
+          You are cancelling your registration for <strong id="cancelEventName">Event</strong>.
+          A full refund of <strong id="cancelRefundAmount">₹0</strong> will be initiated to your Google Pay account.
+        </p>
+        <div class="form-field">
+          <label for="cancelReason">Reason for Cancellation</label>
+          <select id="cancelReason" required>
+            <option value="Schedule conflict">Schedule conflict</option>
+            <option value="Unable to travel">Unable to travel</option>
+            <option value="Booked by mistake">Booked by mistake</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="modal-actions-row">
+          <button type="button" class="btn btn-outline" data-close-modal="cancelModal">Keep Ticket</button>
+          <button type="submit" class="btn btn-danger">Confirm Cancellation</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Region -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
