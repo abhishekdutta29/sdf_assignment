@@ -193,7 +193,7 @@
         },
         {
           id: demoAdminId,
-          name: "Priya Sharma",
+          name: "Abhishek Dutta",
           email: "admin@eventra.com",
           passwordHash: hashPassword("admin123"),
           role: "admin"
@@ -323,6 +323,11 @@
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.users) || !Array.isArray(parsed.events) || !Array.isArray(parsed.bookings)) {
         throw new Error("Invalid state schema");
+      }
+      const adminUser = parsed.users.find((u) => u.id === "ADM-DEMO1" || u.role === "admin");
+      if (adminUser && adminUser.name !== "Abhishek Dutta") {
+        adminUser.name = "Abhishek Dutta";
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       }
       return parsed;
     } catch {
