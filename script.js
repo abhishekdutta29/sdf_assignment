@@ -338,8 +338,11 @@
   }
 
   let state = loadState();
+  let backendMode = false;
+  let backendUser = null;
 
   function saveState() {
+    if (backendMode) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -348,8 +351,40 @@
   }
 
   function getCurrentUser() {
+    if (backendMode) return backendUser;
     if (!state.currentUserId) return null;
     return state.users.find((u) => u.id === state.currentUserId) || null;
+  }
+
+  async function apiRequest(url, options = {}) {
+    const res = await fetch(url, {
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      },
+      ...options
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
+    return data;
+  }
+
+  async function syncFromBackend() {
+    const [meRes, eventsRes] = await Promise.all([
+      apiRequest("/api/auth/me"),
+      apiRequest("/api/events")
+    ]);
+    backendUser = meRes.user || null;
+    state.events = Array.isArray(eventsRes.events) ? eventsRes.events : [];
+    if (backendUser) {
+      const bookingsRes = await apiRequest("/api/bookings");
+      state.bookings = Array.isArray(bookingsRes.bookings) ? bookingsRes.bookings : [];
+    } else {
+      state.bookings = [];
+    }
   }
 
   // ==================== UI CONTEXT STATE ====================
@@ -471,6 +506,7 @@
     tktIssuedAt: document.getElementById("tktIssuedAt"),
     ticketQrCanvas: document.getElementById("ticketQrCanvas"),
     printTicketBtn: document.getElementById("printTicketBtn"),
+    backendStatusText: document.getElementById("backendStatusText"),
 
     cancelModal: document.getElementById("cancelModal"),
     cancelBookingForm: document.getElementById("cancelBookingForm"),
@@ -561,8 +597,31 @@
     tab.addEventListener("click", () => switchAuthMode(tab.getAttribute("data-auth-mode")));
   });
 
-  function loginAsDemo(role) {
+  async function loginAsDemo(role) {
     const email = role === "admin" ? "admin@eventra.com" : "alex@eventra.com";
+    const password = role === "admin" ? "admin123" : "user123";
+
+    if (backendMode) {
+      try {
+        const res = await apiRequest("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ email, password })
+        });
+        await syncFromBackend();
+        closeModal("authModal");
+        if (res.user.role === "admin") {
+          switchView("admin");
+        } else if (activeView === "admin") {
+          switchView("explore");
+        }
+        renderAll();
+        showToast(`Signed in as ${res.user.name} (${res.user.role.toUpperCase()})`, "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+      return;
+    }
+
     const user = state.users.find((u) => u.email === email);
     if (!user) return;
     state.currentUserId = user.id;
@@ -577,9 +636,19 @@
     showToast(`Signed in as ${user.name} (${user.role.toUpperCase()})`, "success");
   }
 
-  function logout() {
-    state.currentUserId = null;
-    saveState();
+  async function logout() {
+    if (backendMode) {
+      try {
+        await apiRequest("/api/auth/logout", { method: "POST" });
+        await syncFromBackend();
+      } catch {
+        backendUser = null;
+        state.bookings = [];
+      }
+    } else {
+      state.currentUserId = null;
+      saveState();
+    }
     if (activeView === "admin") {
       switchView("explore");
     }
@@ -587,10 +656,34 @@
     showToast("You have signed out safely.", "info");
   }
 
-  els.loginForm.addEventListener("submit", (e) => {
+  els.loginForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const email = els.loginEmail.value.trim().toLowerCase();
     const pass = els.loginPassword.value;
+
+    if (backendMode) {
+      try {
+        const res = await apiRequest("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ email, password: pass })
+        });
+        await syncFromBackend();
+        els.loginForm.reset();
+        closeModal("authModal");
+        if (res.user.role === "admin") {
+          switchView("admin");
+        } else if (activeView === "admin") {
+          switchView("explore");
+        }
+        renderAll();
+        showToast(`Welcome back, ${res.user.name}!`, "success");
+      } catch (err) {
+        els.loginError.textContent = err.message || "Invalid email or password.";
+        els.loginError.classList.remove("hidden");
+      }
+      return;
+    }
+
     const user = state.users.find((u) => u.email.toLowerCase() === email);
 
     if (!user || user.passwordHash !== hashPassword(pass)) {
@@ -612,7 +705,7 @@
     showToast(`Welcome back, ${user.name}!`, "success");
   });
 
-  els.registerForm.addEventListener("submit", (e) => {
+  els.registerForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = els.regName.value.trim();
     const email = els.regEmail.value.trim().toLowerCase();
@@ -621,6 +714,27 @@
     if (name.length < 2) {
       els.registerError.textContent = "Please enter your full name.";
       els.registerError.classList.remove("hidden");
+      return;
+    }
+
+    if (backendMode) {
+      try {
+        const res = await apiRequest("/api/auth/register", {
+          method: "POST",
+          body: JSON.stringify({ name, email, password })
+        });
+        await syncFromBackend();
+        els.registerForm.reset();
+        closeModal("authModal");
+        if (activeView === "admin") {
+          switchView("explore");
+        }
+        renderAll();
+        showToast(`Account created! Welcome to Eventra, ${res.user.name}.`, "success");
+      } catch (err) {
+        els.registerError.textContent = err.message || "Registration failed.";
+        els.registerError.classList.remove("hidden");
+      }
       return;
     }
 
@@ -964,12 +1078,31 @@
     }, 850);
   });
 
-  function finalizeBooking(paymentMethod) {
+  async function finalizeBooking(paymentMethod) {
     const user = getCurrentUser();
     const ev = state.events.find((item) => item.id === pendingCheckout?.eventId);
     if (!user || !ev) return;
 
     const qty = pendingCheckout.quantity;
+
+    if (backendMode) {
+      try {
+        const res = await apiRequest("/api/bookings", {
+          method: "POST",
+          body: JSON.stringify({ eventId: ev.id, quantity: qty, paymentMethod })
+        });
+        pendingCheckout = null;
+        await syncFromBackend();
+        renderAll();
+        openDigitalTicketModal(res.booking.ticketId);
+        showToast("Payment verified via Google Pay! Digital ticket generated.", "success");
+      } catch (err) {
+        pendingCheckout = null;
+        showToast(err.message || "Booking failed.", "error");
+      }
+      return;
+    }
+
     if (qty > ev.seatsLeft) {
       showToast("Seats became unavailable. Payment was not charged.", "error");
       pendingCheckout = null;
@@ -1180,11 +1313,30 @@
     openModal("cancelModal");
   }
 
-  els.cancelBookingForm.addEventListener("submit", (e) => {
+  els.cancelBookingForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const ticketId = els.cancelTicketId.value;
     const booking = state.bookings.find((b) => b.ticketId === ticketId);
     if (!booking || booking.status !== "Confirmed") return;
+
+    if (backendMode) {
+      try {
+        const res = await apiRequest(`/api/bookings/${encodeURIComponent(ticketId)}/cancel`, {
+          method: "POST",
+          body: JSON.stringify({ reason: els.cancelReason.value })
+        });
+        await syncFromBackend();
+        closeModal("cancelModal");
+        renderAll();
+        showToast(
+          `Registration ${res.booking.ticketId} cancelled. Google Pay refund ${res.booking.refundId} initiated.`,
+          "info"
+        );
+      } catch (err) {
+        showToast(err.message || "Cancellation failed.", "error");
+      }
+      return;
+    }
 
     booking.status = "Refunded";
     booking.refundId = generateId("RFD");
@@ -1261,7 +1413,7 @@
   els.closeAddEventBtn.addEventListener("click", () => els.addEventPanel.classList.add("hidden"));
   els.cancelEventFormBtn.addEventListener("click", () => els.addEventPanel.classList.add("hidden"));
 
-  els.adminEventForm.addEventListener("submit", (e) => {
+  els.adminEventForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const user = getCurrentUser();
     if (!user || user.role !== "admin") return;
@@ -1269,38 +1421,66 @@
     const editId = els.editEventId.value;
     const capacity = Math.max(1, parseInt(els.evCapacity.value, 10) || 1);
     const price = Math.max(0, Number(els.evPrice.value) || 0);
+    const eventPayload = {
+      title: els.evTitle.value.trim(),
+      category: els.evCategory.value,
+      date: els.evDate.value,
+      time: els.evTime.value,
+      venue: els.evVenue.value.trim(),
+      organizer: els.evOrganizer.value.trim(),
+      price,
+      capacity,
+      imageUrl: els.evImageUrl.value.trim(),
+      description: els.evDescription.value.trim()
+    };
+
+    if (backendMode) {
+      try {
+        if (editId) {
+          await apiRequest(`/api/events/${encodeURIComponent(editId)}`, {
+            method: "PUT",
+            body: JSON.stringify(eventPayload)
+          });
+          showToast("Event updated successfully.", "success");
+        } else {
+          const res = await apiRequest("/api/events", {
+            method: "POST",
+            body: JSON.stringify(eventPayload)
+          });
+          showToast(`Upcoming event "${res.event.title}" published!`, "success");
+        }
+        await syncFromBackend();
+        els.addEventPanel.classList.add("hidden");
+        els.adminEventForm.reset();
+        renderAll();
+      } catch (err) {
+        showToast(err.message || "Failed to save event.", "error");
+      }
+      return;
+    }
 
     if (editId) {
       const ev = state.events.find((item) => item.id === editId);
       if (ev) {
         const booked = Math.max(0, ev.capacity - ev.seatsLeft);
-        ev.title = els.evTitle.value.trim();
-        ev.category = els.evCategory.value;
-        ev.date = els.evDate.value;
-        ev.time = els.evTime.value;
-        ev.venue = els.evVenue.value.trim();
-        ev.organizer = els.evOrganizer.value.trim();
+        ev.title = eventPayload.title;
+        ev.category = eventPayload.category;
+        ev.date = eventPayload.date;
+        ev.time = eventPayload.time;
+        ev.venue = eventPayload.venue;
+        ev.organizer = eventPayload.organizer;
         ev.price = price;
         ev.capacity = Math.max(capacity, booked);
         ev.seatsLeft = Math.max(0, ev.capacity - booked);
-        ev.imageUrl = els.evImageUrl.value.trim();
-        ev.description = els.evDescription.value.trim();
+        ev.imageUrl = eventPayload.imageUrl;
+        ev.description = eventPayload.description;
         showToast("Event updated successfully.", "success");
       }
     } else {
       const newEvent = {
         id: generateId("EVT"),
-        title: els.evTitle.value.trim(),
-        category: els.evCategory.value,
-        date: els.evDate.value,
-        time: els.evTime.value,
-        venue: els.evVenue.value.trim(),
-        organizer: els.evOrganizer.value.trim(),
-        price,
-        capacity,
-        seatsLeft: capacity,
-        imageUrl: els.evImageUrl.value.trim(),
-        description: els.evDescription.value.trim()
+        ...eventPayload,
+        seatsLeft: capacity
       };
       state.events.unshift(newEvent);
       showToast(`Upcoming event "${newEvent.title}" published!`, "success");
@@ -1312,10 +1492,21 @@
     renderAll();
   });
 
-  function deleteEvent(eventId) {
+  async function deleteEvent(eventId) {
     const ev = state.events.find((item) => item.id === eventId);
     if (!ev) return;
     if (!confirm(`Delete "${ev.title}" from upcoming events? Existing ticket records will remain in history.`)) {
+      return;
+    }
+    if (backendMode) {
+      try {
+        await apiRequest(`/api/events/${encodeURIComponent(eventId)}`, { method: "DELETE" });
+        await syncFromBackend();
+        renderAll();
+        showToast("Event removed from catalog.", "info");
+      } catch (err) {
+        showToast(err.message || "Failed to delete event.", "error");
+      }
       return;
     }
     state.events = state.events.filter((item) => item.id !== eventId);
@@ -1416,8 +1607,17 @@
   }
 
   // Backup & Recovery (NFR7)
-  els.exportBackupBtn.addEventListener("click", () => {
-    const payload = JSON.stringify(state, null, 2);
+  els.exportBackupBtn.addEventListener("click", async () => {
+    let dataToExport = state;
+    if (backendMode) {
+      try {
+        dataToExport = await apiRequest("/api/backup");
+      } catch (err) {
+        showToast(err.message || "Failed to export backup.", "error");
+        return;
+      }
+    }
+    const payload = JSON.stringify(dataToExport, null, 2);
     const blob = new Blob([payload], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -1434,18 +1634,26 @@
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const parsed = JSON.parse(String(reader.result));
         if (!Array.isArray(parsed.users) || !Array.isArray(parsed.events) || !Array.isArray(parsed.bookings)) {
           throw new Error("Invalid backup structure");
         }
-        state = parsed;
-        saveState();
+        if (backendMode) {
+          await apiRequest("/api/restore", {
+            method: "POST",
+            body: JSON.stringify(parsed)
+          });
+          await syncFromBackend();
+        } else {
+          state = parsed;
+          saveState();
+        }
         renderAll();
         showToast("System data recovered from backup file.", "success");
-      } catch {
-        showToast("Invalid backup JSON file. Recovery aborted.", "error");
+      } catch (err) {
+        showToast(err.message || "Invalid backup JSON file. Recovery aborted.", "error");
       } finally {
         els.importBackupInput.value = "";
       }
@@ -1453,8 +1661,19 @@
     reader.readAsText(file);
   });
 
-  els.resetDemoDataBtn.addEventListener("click", () => {
+  els.resetDemoDataBtn.addEventListener("click", async () => {
     if (!confirm("Reset all events, accounts, and ticket transactions back to the default demo dataset?")) {
+      return;
+    }
+    if (backendMode) {
+      try {
+        await apiRequest("/api/reset", { method: "POST" });
+        await syncFromBackend();
+        renderAll();
+        showToast("Demo dataset restored in SQLite database.", "info");
+      } catch (err) {
+        showToast(err.message || "Failed to reset demo data.", "error");
+      }
       return;
     }
     state = createSeedState();
@@ -1508,6 +1727,29 @@
     if (activeView === "admin") renderAdminView();
   }
 
-  initTheme();
-  renderAll();
+  async function bootstrapApp() {
+    initTheme();
+    if (window.location.protocol !== "file:") {
+      try {
+        const health = await apiRequest("/api/health");
+        if (health && health.ok) {
+          backendMode = true;
+          await syncFromBackend();
+          if (els.backendStatusText) {
+            els.backendStatusText.textContent = "Node.js + SQLite Backend";
+          }
+          renderAll();
+          return;
+        }
+      } catch {
+        backendMode = false;
+      }
+    }
+    if (els.backendStatusText) {
+      els.backendStatusText.textContent = "Local Browser Storage";
+    }
+    renderAll();
+  }
+
+  bootstrapApp();
 })();

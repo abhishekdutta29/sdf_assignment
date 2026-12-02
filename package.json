@@ -1,0 +1,12 @@
+{
+  "name": "eventra-online-event-management-system",
+  "version": "1.0.0",
+  "description": "Eventra Online Event Management System with Node.js HTTP REST API and SQLite backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
