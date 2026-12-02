@@ -1736,7 +1736,8 @@
           backendMode = true;
           await syncFromBackend();
           if (els.backendStatusText) {
-            els.backendStatusText.textContent = "Node.js + SQLite Backend";
+            els.backendStatusText.textContent =
+              health.database === "supabase" ? "Node.js + Supabase Postgres" : "Node.js + SQLite Backend";
           }
           renderAll();
           return;

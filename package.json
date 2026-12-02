@@ -1,8 +1,7 @@
 {
   "name": "eventra-online-event-management-system",
   "version": "1.0.0",
-  "description": "Eventra Online Event Management System with Node.js HTTP REST API and SQLite backend",
-  "main": "server.js",
+  "description": "Eventra Online Event Management System with Node.js REST API, Supabase Postgres, and SQLite fallback",
   "scripts": {
     "start": "node server.js"
   },
