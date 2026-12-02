@@ -1401,8 +1401,8 @@ if (require.main === module) {
     });
 }
 
-module.exports = {
-  ensureInit,
-  handleNodeRequest,
-  handleWebRequest
-};
+handleNodeRequest.ensureInit = ensureInit;
+handleNodeRequest.handleNodeRequest = handleNodeRequest;
+handleNodeRequest.handleWebRequest = handleWebRequest;
+
+module.exports = handleNodeRequest;
